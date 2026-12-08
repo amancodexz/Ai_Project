@@ -3,45 +3,68 @@
 > **Document status:** Proposed system view  
 > These diagrams show the intended architecture and relationships. They are design artifacts, not evidence that the depicted components are already running.
 
-## 1. System architecture
+## 1. High-Level System Architecture
+
+This view shows the two frontend applications, the MERN backend, its core services, and MongoDB as the persistent data store.
 
 \`\`\`mermaid
 flowchart TB
-    subgraph Clients["User-facing applications"]
-        MP["MarketPulse Workspace<br/>React + React Router"]
-        DEMO["Demo ERP Website<br/>Tracked marketing pages"]
+    subgraph CLIENTS["Frontend Applications"]
+        A["MarketPulse Workspace<br/>React.js"]
+        B["Demo ERP Website<br/>Visitor Tracking"]
     end
 
-    subgraph Server["Node.js / Express backend"]
-        API["REST API"]
-        AUTH["Authentication + RBAC"]
-        MOD["Business Modules"]
-        SCORE["Intent Scoring Service"]
-        ANALYTICS["Analytics Service"]
-        SOCKET["Socket.IO Gateway"]
+    subgraph BACKEND["Node.js + Express Backend"]
+        C["REST API"]
+        D["Authentication & RBAC"]
+        E["Business Logic Modules"]
+        F["Intent Scoring Engine"]
+        G["Analytics Service"]
+        H["Socket.IO"]
     end
 
-    DB[("MongoDB<br/>Mongoose models")]
-    USERS["Sales, Marketing and Admin Users"]
-    VISITORS["Demo Website Visitors"]
+    I[("MongoDB Database")]
 
-    USERS --> MP
-    VISITORS --> DEMO
-    MP -->|"HTTPS / JSON + JWT"| API
-    DEMO -->|"Activity event ingestion"| API
-    API --> AUTH
-    AUTH --> MOD
-    MOD --> SCORE
-    MOD --> ANALYTICS
-    MOD <--> DB
-    SCORE <--> DB
-    ANALYTICS --> DB
-    MOD -->|"Persist notification"| DB
-    MOD --> SOCKET
-    SOCKET -->|"Authorized real-time updates"| MP
+    A -->|"JWT + API Requests"| C
+    B -->|"Activity Events"| C
+    C --> D
+    D --> E
+    E --> F
+    E --> G
+    E <--> I
+    F <--> I
+    G --> I
+    E --> H
+    H -->|"Real-time Notifications"| A
 \`\`\`
 
-## 2. Main business data relationships
+### Component responsibilities
+
+| Component | Responsibility |
+|---|---|
+| MarketPulse Workspace (React.js) | Authenticated user interface for Admin, Sales Managers, Sales Representatives and Marketing Managers |
+| Demo ERP Website | Public demonstration pages that produce visitor activity events |
+| REST API | Receives frontend requests and exposes the application's HTTP endpoints |
+| Authentication & RBAC | Validates JWTs and enforces role- and record-level permissions |
+| Business Logic Modules | Coordinates company, contact, lead, campaign, task and notification workflows |
+| Intent Scoring Engine | Calculates company buying-intent scores from qualifying activity records |
+| Analytics Service | Builds dashboard metrics and chart data from persisted records |
+| Socket.IO | Delivers real-time notification events to authorized workspace users |
+| MongoDB | Persists users, companies, contacts, leads, activities, campaigns, tasks and notifications |
+
+### Main interaction paths
+
+1. The MarketPulse Workspace sends authenticated API requests to the REST API using JWT credentials.
+2. The Demo ERP Website submits visitor activity events to the REST API.
+3. Authentication & RBAC validates protected workspace requests before they reach business logic.
+4. Business Logic Modules coordinate domain operations and use MongoDB for persistent records.
+5. The Intent Scoring Engine reads activity data and updates a company's score and classification in MongoDB.
+6. The Analytics Service reads database records to produce dashboard metrics.
+7. Business workflows create persisted notification records and use Socket.IO for real-time delivery to the workspace.
+
+> **Boundary note:** Socket.IO is a delivery channel, not the notification data store. MongoDB remains the source of truth. The demonstration site's activity-ingestion endpoint should be narrowly scoped and should not grant it access to authenticated workspace operations.
+
+## 2. Main Business Data Relationships
 
 \`\`\`mermaid
 erDiagram
@@ -132,7 +155,7 @@ erDiagram
     }
 \`\`\`
 
-**Relationship notes**
+### Relationship notes
 
 - A Company can have many Contacts, Leads and Activities.
 - A Lead belongs to a Company, may refer to a Contact, and is assigned to a User.
@@ -141,7 +164,7 @@ erDiagram
 - Notifications are persisted for a recipient User.
 - A demonstration Activity may be associated with a Company or identified by visitor/session context when no company association is available.
 
-## 3. Activity-to-intent sequence
+## 3. Activity-to-Intent Sequence
 
 \`\`\`mermaid
 sequenceDiagram
@@ -178,7 +201,7 @@ sequenceDiagram
     API-->>UI: Return current score and activity timeline
 \`\`\`
 
-## 4. Core intent-scoring reference
+## 4. Intent-Scoring Reference
 
 | Activity | Points |
 |---|---:|
@@ -196,12 +219,15 @@ sequenceDiagram
 
 The repeated-visit qualification rule should be made explicit in the tracking implementation. Duplicate delivery of the same event identifier must not award points twice.
 
-## 5. Legend and boundaries
+## 5. Legend and Boundaries
 
 - **MarketPulse Workspace:** authenticated internal interface.
 - **Demo ERP Website:** public demonstration surface that generates activity events.
 - **REST API:** request/response interface for application data and event ingestion.
-- **Business modules/services:** own domain rules and orchestration.
+- **Authentication & RBAC:** validates identity and authorization for protected routes.
+- **Business Logic Modules:** own domain rules and orchestration.
+- **Intent Scoring Engine:** computes explainable buying-intent scores.
+- **Analytics Service:** returns database-backed dashboard data.
 - **MongoDB:** persistent source of truth for users, accounts, events and workflow records.
 - **Socket.IO:** live delivery channel; it does not replace persisted notification records.
 
