@@ -29,7 +29,7 @@ flowchart TB
     SOCKET["Socket.IO gateway"]
   end
 
-  DB[("MongoDB") ]
+  DB[(MongoDB)]
   AI["Optional AI / LLM services"]
 
   ADMIN --> WEB
